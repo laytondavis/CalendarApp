@@ -208,6 +208,26 @@ public class BiblicalCalendarService : ICalendarCalculationService
         static bool IsSameMonth(CalendarDate a, CalendarDate b) => a.Year == b.Year && a.Month == b.Month;
     }
 
+    /// <summary>
+    /// Returns the Gregorian date of the same Biblical month and day in the year before or
+    /// after. Adar II becomes Adar when the target year has only 12 months.
+    /// </summary>
+    /// <param name="direction">+1 for the next year, -1 for the previous year.</param>
+    public DateTime GetAdjacentYearDate(DateTime gregorianDate, int direction)
+    {
+        var current = GetDateForDateTime(gregorianDate.Date);
+        var year = current.Year + direction;
+
+        var target = GetFirstDayOfMonth(year, current.Month);
+        if (target.Year != year) // no 13th month that year
+            target = GetFirstDayOfMonth(year, 12);
+
+        var date = target.GregorianEquivalent.AddDays(current.Day - 1);
+        while (GetDateForDateTime(date).Month != target.Month)
+            date = date.AddDays(-1); // the target month is shorter
+        return date;
+    }
+
     public string GetCrossReferenceDisplay(CalendarDate date)
     {
         return date.GregorianEquivalent.ToString("M/d/yyyy");

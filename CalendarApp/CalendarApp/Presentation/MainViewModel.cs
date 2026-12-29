@@ -1256,6 +1256,12 @@ public partial class MainViewModel : ObservableObject
             ? biblical.GetAdjacentMonthDate(DisplayDate, direction)
             : DisplayDate.AddMonths(direction);
 
+    /// <summary>The date to show after moving one year of the current calendar.</summary>
+    private DateTime StepYear(int direction)
+        => _calendarService is BiblicalCalendarService biblical
+            ? biblical.GetAdjacentYearDate(DisplayDate, direction)
+            : DisplayDate.AddYears(direction);
+
     private async Task NavigatePreviousAsync()
     {
         DisplayDate = CurrentViewType switch
@@ -1263,7 +1269,7 @@ public partial class MainViewModel : ObservableObject
             CalendarViewType.Day => DisplayDate.AddDays(-1),
             CalendarViewType.Week => DisplayDate.AddDays(-7),
             CalendarViewType.Month => StepMonth(-1),
-            CalendarViewType.Year => DisplayDate.AddYears(-1),
+            CalendarViewType.Year => StepYear(-1),
             CalendarViewType.Agenda => DisplayDate.AddDays(-30),
             _ => DisplayDate.AddMonths(-1)
         };
@@ -1277,7 +1283,7 @@ public partial class MainViewModel : ObservableObject
             CalendarViewType.Day => DisplayDate.AddDays(1),
             CalendarViewType.Week => DisplayDate.AddDays(7),
             CalendarViewType.Month => StepMonth(1),
-            CalendarViewType.Year => DisplayDate.AddYears(1),
+            CalendarViewType.Year => StepYear(1),
             CalendarViewType.Agenda => DisplayDate.AddDays(30),
             _ => DisplayDate.AddMonths(1)
         };
@@ -1286,13 +1292,13 @@ public partial class MainViewModel : ObservableObject
 
     private async Task NavigatePreviousYearAsync()
     {
-        DisplayDate = DisplayDate.AddYears(-1);
+        DisplayDate = StepYear(-1);
         await LoadViewDataAsync();
     }
 
     private async Task NavigateNextYearAsync()
     {
-        DisplayDate = DisplayDate.AddYears(1);
+        DisplayDate = StepYear(1);
         await LoadViewDataAsync();
     }
 
