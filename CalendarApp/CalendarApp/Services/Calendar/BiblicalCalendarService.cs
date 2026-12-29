@@ -173,6 +173,41 @@ public class BiblicalCalendarService : ICalendarCalculationService
         return GetFirstDayOfMonth(year, 1);
     }
 
+    /// <summary>
+    /// Returns a Gregorian date in the Biblical month before or after the one containing
+    /// <paramref name="gregorianDate"/>, keeping the day of the month where the target month
+    /// is long enough. Stepping by a Gregorian month (28-31 days) would skip or repeat
+    /// Biblical months.
+    /// </summary>
+    /// <param name="direction">+1 for the next month, -1 for the previous month.</param>
+    public DateTime GetAdjacentMonthDate(DateTime gregorianDate, int direction)
+    {
+        var current = GetDateForDateTime(gregorianDate.Date);
+        var monthStart = gregorianDate.Date.AddDays(1 - current.Day);
+
+        DateTime targetStart;
+        if (direction > 0)
+        {
+            // Just short of the shortest month, then walk forward to the first new day 1
+            targetStart = monthStart.AddDays(27);
+            while (IsSameMonth(GetDateForDateTime(targetStart), current))
+                targetStart = targetStart.AddDays(1);
+        }
+        else
+        {
+            var previousEnd = monthStart.AddDays(-1);
+            targetStart = previousEnd.AddDays(1 - GetDateForDateTime(previousEnd).Day);
+        }
+
+        var target = GetDateForDateTime(targetStart);
+        var date = targetStart.AddDays(current.Day - 1);
+        while (!IsSameMonth(GetDateForDateTime(date), target))
+            date = date.AddDays(-1);
+        return date;
+
+        static bool IsSameMonth(CalendarDate a, CalendarDate b) => a.Year == b.Year && a.Month == b.Month;
+    }
+
     public string GetCrossReferenceDisplay(CalendarDate date)
     {
         return date.GregorianEquivalent.ToString("M/d/yyyy");
