@@ -245,6 +245,11 @@ public class SyncService : ISyncService
         {
             // Get stored sync token
             var syncState = await GetSyncStateAsync(calendarId);
+            if (!forceOverwrite && !HolidayCalendarSchedule.IsDue(calendarId, syncState?.LastSyncUtc, DateTime.UtcNow))
+            {
+                result.Success = true;
+                return result;
+            }
             var syncToken = syncState?.SyncToken;
 
             SyncDiagnosticLog.Write(
@@ -359,7 +364,8 @@ public class SyncService : ISyncService
             }
 
             // Save sync token for next incremental sync
-            if (!string.IsNullOrEmpty(googleResult.NextSyncToken))
+            if (!string.IsNullOrEmpty(googleResult.NextSyncToken)
+                && (result.Errors.Count == 0 || !HolidayCalendarSchedule.IsHolidayCalendar(calendarId)))
             {
                 await SaveSyncStateAsync(calendarId, googleResult.NextSyncToken);
             }
@@ -518,6 +524,11 @@ public class SyncService : ISyncService
         {
             var syncStateKey = $"{alias}:{calendarId}";
             var syncState = await GetSyncStateAsync(syncStateKey);
+            if (!HolidayCalendarSchedule.IsDue(calendarId, syncState?.LastSyncUtc, DateTime.UtcNow))
+            {
+                result.Success = true;
+                return result;
+            }
             var syncToken = syncState?.SyncToken;
 
             var googleResult = await _googleCalendarService.GetEventsFromServiceAsync(
@@ -580,7 +591,8 @@ public class SyncService : ISyncService
                 }
             }
 
-            if (!string.IsNullOrEmpty(googleResult.NextSyncToken))
+            if (!string.IsNullOrEmpty(googleResult.NextSyncToken)
+                && (result.Errors.Count == 0 || !HolidayCalendarSchedule.IsHolidayCalendar(calendarId)))
                 await SaveSyncStateAsync(syncStateKey, googleResult.NextSyncToken);
 
             result.Success = result.Errors.Count == 0;
