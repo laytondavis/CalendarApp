@@ -286,10 +286,21 @@ jobs:
           name: android-apk
           path: ${{ steps.find_apk.outputs.APK_PATH }}
 
+  # ── Linux AppImage ───────────────────────────────────────────────────────
+  linux:
+    name: Linux
+    needs: prepare
+    uses: ./.github/workflows/linux.yml
+    with:
+      version: ${{ needs.prepare.outputs.semver }}
+    secrets: inherit
+
   # ── Create GitHub Release ─────────────────────────────────────────────────
   release:
     name: Create GitHub Release
-    needs: [prepare, windows, android]
+    needs: [prepare, windows, android, linux]
+    # A Linux problem must not hold back the Windows and Android release.
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -322,11 +333,21 @@ jobs:
           name: android-apk
           path: artifacts/android
 
+      - name: Download Linux release files
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: linux-release
+          path: artifacts/linux
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           generate_release_notes: true
+          body: |
+            Linux: download the AppImage. See [docs/LINUX.md](https://github.com/${{ github.repository }}/blob/main/docs/LINUX.md) for supported distributions and requirements.
           files: |
             artifacts/windows/*
+            artifacts/linux/*
             artifacts/android/*.apk
