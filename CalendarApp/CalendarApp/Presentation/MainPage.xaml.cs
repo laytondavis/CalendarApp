@@ -42,9 +42,8 @@ public sealed partial class MainPage : Page
 
         // Set in code-behind because Uno's XAML parser rejects space-separated
         // ManipulationModes flags — must use the bitwise enum combination instead.
-        RootGrid.ManipulationMode =
-            Microsoft.UI.Xaml.Input.ManipulationModes.TranslateX |
-            Microsoft.UI.Xaml.Input.ManipulationModes.TranslateInertia;
+        // No inertia: the swipe acts while the finger is moving, so there is no glide to wait for.
+        RootGrid.ManipulationMode = Microsoft.UI.Xaml.Input.ManipulationModes.TranslateX;
     }
 
     private void OnDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
@@ -354,6 +353,8 @@ public sealed partial class MainPage : Page
 
     // ── Swipe / manipulation gestures ─────────────────────────────────────
 
+    private bool _swipeHandled;
+
     /// <summary>
     /// Handles horizontal swipe gestures on the main calendar area.
     /// Left swipe → next period (next month / week / day).
@@ -363,11 +364,15 @@ public sealed partial class MainPage : Page
     /// fires for horizontal gestures; vertical scrolling in child controls
     /// (month ScrollViewer, etc.) is unaffected.
     /// </summary>
-    private void OnCalendarSwipeCompleted(object sender, ManipulationCompletedRoutedEventArgs e)
+    private void OnCalendarSwipeStarted(object sender, ManipulationStartedRoutedEventArgs e)
+        => _swipeHandled = false;
+
+    private void OnCalendarSwipeDelta(object sender, ManipulationDeltaRoutedEventArgs e)
     {
-        const double minSwipeDistance = 60; // dp
+        const double minSwipeDistance = 40; // dp
         var dx = e.Cumulative.Translation.X;
-        if (Math.Abs(dx) < minSwipeDistance) return;
+        if (_swipeHandled || Math.Abs(dx) < minSwipeDistance) return;
+        _swipeHandled = true; // one period per swipe
 
         if (dx < 0)
             _viewModel?.NextCommand.Execute(null);

@@ -10,7 +10,8 @@
 
     <Grid x:Name="RootGrid"
           utu:SafeArea.Insets="VisibleBounds"
-          ManipulationCompleted="OnCalendarSwipeCompleted">
+          ManipulationStarted="OnCalendarSwipeStarted"
+          ManipulationDelta="OnCalendarSwipeDelta">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
