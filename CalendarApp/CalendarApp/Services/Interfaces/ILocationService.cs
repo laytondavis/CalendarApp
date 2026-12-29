@@ -60,6 +60,11 @@ public interface ILocationService
     Task SetActiveLocationAsync(int id);
 
     /// <summary>
+    /// Sets (or clears, when null) the per-location crescent illumination threshold in percent.
+    /// </summary>
+    Task SetCrescentThresholdAsync(int id, double? percent);
+
+    /// <summary>
     /// Deletes a user-saved location by Id.
     /// </summary>
     Task DeleteLocationAsync(int id);

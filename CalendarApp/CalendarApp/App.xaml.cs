@@ -224,6 +224,19 @@ public partial class App : Application
                     : AstronomyCalculationMode.BuiltIn;
             }
 
+            // Restore crescent illumination threshold (percent; default 0 = conjunction only)
+            var crescentSetting = await dbContext.Connection
+                .Table<Data.Entities.SettingsEntity>()
+                .FirstOrDefaultAsync(s => s.Key == "CrescentThreshold");
+            if (crescentSetting != null &&
+                double.TryParse(crescentSetting.Value, System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var crescentPercent) &&
+                double.IsFinite(crescentPercent) && crescentPercent >= 0 && crescentPercent <= 100)
+            {
+                Host.Services.GetRequiredService<Services.Calendar.BiblicalCalendarService>()
+                    .GlobalCrescentThresholdPercent = crescentPercent;
+            }
+
             // Restore visual theme
             var themeSetting = await dbContext.Connection
                 .Table<Data.Entities.SettingsEntity>()
