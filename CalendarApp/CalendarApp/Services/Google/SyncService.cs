@@ -285,6 +285,11 @@ public class SyncService : ISyncService
                         result.EventsDownloaded++;
                         SyncDiagnosticLog.Write($"PullRemote: inserted new event '{remoteEvent.Title}' (gId={remoteEvent.GoogleEventId})");
                     }
+                    else if (!forceOverwrite && IsUnchanged(existingLocal, remoteEvent, calendarId))
+                    {
+                        // Nothing to write. Matters because some calendars (e.g. Google holidays)
+                        // expire their sync token every time and resend every event.
+                    }
                     else
                     {
                         // Existing event - check for conflicts
@@ -539,7 +544,8 @@ public class SyncService : ISyncService
                         await _eventRepository.InsertAsync(remoteEvent);
                         result.EventsDownloaded++;
                     }
-                    else if (existingLocal.SyncStatus != SyncStatus.PendingUpload)
+                    else if (existingLocal.SyncStatus != SyncStatus.PendingUpload
+                             && !IsUnchanged(existingLocal, remoteEvent, calendarId))
                     {
                         // Safe to overwrite — no local pending changes
                         remoteEvent.Id = existingLocal.Id;
@@ -676,6 +682,12 @@ public class SyncService : ISyncService
             .Where(s => s.CalendarId == calendarId)
             .FirstOrDefaultAsync();
     }
+
+    private static bool IsUnchanged(CalendarEvent local, CalendarEvent remote, string calendarId) =>
+        local.SyncStatus == SyncStatus.Synced
+        && local.CalendarId == calendarId
+        && !string.IsNullOrEmpty(remote.ETag)
+        && local.ETag == remote.ETag;
 
     private async Task SaveSyncStateAsync(string calendarId, string syncToken)
     {

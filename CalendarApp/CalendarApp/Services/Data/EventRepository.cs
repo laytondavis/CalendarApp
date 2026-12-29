@@ -77,12 +77,23 @@ public class EventRepository : IEventRepository
 
         var events = new List<CalendarEvent>();
 
+        // Load reminders and recurrence rules once, not with two queries per event.
+        var reminders = (await _context.Connection.Table<ReminderEntity>().ToListAsync())
+            .ToLookup(r => r.EventId);
+        var recurrences = (await _context.Connection.Table<RecurrenceEntity>().ToListAsync())
+            .ToDictionary(r => r.Id);
+
+        CalendarEvent Map(EventEntity e) => MapToModel(
+            e,
+            reminders[e.Id].Select(MapReminderToModel),
+            e.RecurrenceId is int id && recurrences.TryGetValue(id, out var rule) ? rule : null);
+
         foreach (var entity in nonRecurring.Where(MatchesScope))
-            events.Add(await MapToModelAsync(entity));
+            events.Add(Map(entity));
 
         foreach (var entity in recurringBases.Where(MatchesScope))
         {
-            var baseEvent = await MapToModelAsync(entity);
+            var baseEvent = Map(entity);
             if (baseEvent.RecurrenceRule == null)
             {
                 // Recurrence entity missing — fall back to treating as one-off
@@ -306,14 +317,7 @@ public class EventRepository : IEventRepository
             .Where(r => r.EventId == eventId)
             .ToListAsync();
 
-        return entities.Select(e => new Reminder
-        {
-            Id = e.Id,
-            EventId = e.EventId,
-            Method = e.Method,
-            MinutesBefore = e.MinutesBefore,
-            NotificationId = e.NotificationId
-        });
+        return entities.Select(MapReminderToModel);
     }
 
     public async Task<IEnumerable<CalendarEvent>> GetEventsWithUpcomingRemindersAsync(DateTime until)
@@ -338,6 +342,16 @@ public class EventRepository : IEventRepository
             }
         }
 
+        return BuildModel(entity, reminders, recurrenceRule);
+    }
+
+    private static CalendarEvent MapToModel(
+        EventEntity entity, IEnumerable<Reminder> reminders, RecurrenceEntity? recurrence) =>
+        BuildModel(entity, reminders, recurrence == null ? null : MapRecurrenceToModel(recurrence));
+
+    private static CalendarEvent BuildModel(
+        EventEntity entity, IEnumerable<Reminder> reminders, RecurrenceRule? recurrenceRule)
+    {
         return new CalendarEvent
         {
             Id = entity.Id,
@@ -362,6 +376,15 @@ public class EventRepository : IEventRepository
             RecurrenceRule = recurrenceRule
         };
     }
+
+    private static Reminder MapReminderToModel(ReminderEntity e) => new()
+    {
+        Id = e.Id,
+        EventId = e.EventId,
+        Method = e.Method,
+        MinutesBefore = e.MinutesBefore,
+        NotificationId = e.NotificationId
+    };
 
     private static EventEntity MapToEntity(CalendarEvent model)
     {
