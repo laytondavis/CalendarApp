@@ -1,6 +1,7 @@
-name: Linux AppImage
+name: Linux packages
 
-# Builds the Linux AppImage and checks that it starts on each supported distro.
+# Builds the Linux AppImage, .deb and .rpm and checks that they start on each
+# supported distro.
 # Called by release.yml for tagged releases; can also be run on its own to test
 # without creating a release.
 on:
@@ -21,7 +22,7 @@ on:
 
 jobs:
   build:
-    name: Build AppImage
+    name: Build packages
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +72,15 @@ jobs:
           --mainExe CalendarApp
           --icon publish/linux/Assets/Icons/iconLogo.altform-lightunplated_targetsize-256.png
 
+      - name: Build .deb and .rpm
+        env:
+          VERSION: ${{ inputs.version || '0.0.1' }}
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+          for format in deb rpm; do
+            "$(go env GOPATH)/bin/nfpm" package --config .github/linux/nfpm.yaml --packager "$format" --target releases/linux/
+          done
+
       - name: Upload Linux release files
         uses: actions/upload-artifact@v4
         with:
@@ -117,3 +127,14 @@ jobs:
           -e DISPLAY=:99
           ${{ matrix.image }}
           bash /work/.github/scripts/linux-smoke.sh
+
+      # A fresh container, so only the package's own dependency list is installed.
+      - name: Install and run the .deb or .rpm
+        if: ${{ !cancelled() }}
+        run: >
+          docker run --rm --ipc=host
+          -v /tmp/.X11-unix:/tmp/.X11-unix
+          -v "$PWD:/work"
+          -e DISPLAY=:99
+          ${{ matrix.image }}
+          bash /work/.github/scripts/linux-smoke.sh package

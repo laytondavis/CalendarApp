@@ -12,15 +12,34 @@ For 64-bit Intel/AMD computers with a desktop environment. ARM (for example Rasp
 
 ## Install
 
-1. Download `CalendarApp.AppImage` from the [latest release](https://github.com/laytondavis/CalendarApp/releases/latest).
-2. Make it executable and run it:
+Download one file from the [latest release](https://github.com/laytondavis/CalendarApp/releases/latest). The `.deb` and `.rpm` install the libraries they need and add CalendarApp to your applications menu.
+
+**Ubuntu, Mint, Debian**
+
+```
+sudo apt install ./calendarapp_*_amd64.deb
+```
+
+**Fedora, AlmaLinux, Rocky, RHEL**
+
+```
+sudo dnf install ./calendarapp-*.x86_64.rpm
+```
+
+To remove it, use `sudo apt remove calendarapp` or `sudo dnf remove calendarapp`.
+
+**Updates:** a `.deb` or `.rpm` install does not update itself. Install the newer file the same way. The AppImage does update itself.
+
+## AppImage
+
+Runs without installing. Make `CalendarApp.AppImage` executable and run it:
 
 ```
 chmod +x CalendarApp.AppImage
 ./CalendarApp.AppImage
 ```
 
-## If it doesn't start
+### If the AppImage doesn't start
 
 A normal desktop install already has most of what is needed. Minimal installs may not.
 

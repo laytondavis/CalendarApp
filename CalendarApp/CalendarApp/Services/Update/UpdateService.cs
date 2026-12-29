@@ -29,6 +29,7 @@ public class UpdateService : IUpdateService
     public string? NewVersionString { get; private set; }
     public string? ReleasesPageUrl { get; private set; }
     public bool IsStoreInstall { get; }
+    public bool CanSelfUpdate { get; private set; } = true;
 
     public UpdateService(IOptions<AppConfig> appConfig, HttpClient httpClient)
     {
@@ -353,6 +354,14 @@ public class UpdateService : IUpdateService
         {
             Console.WriteLine($"[UpdateService] Checking for updates from: {_githubRepo}");
             _manager = new UpdateManager(new GithubSource(_githubRepo, null, false));
+
+            // Only the Velopack installer and AppImage can update in place
+            CanSelfUpdate = _manager.IsInstalled;
+            if (!CanSelfUpdate)
+            {
+                Console.WriteLine("[UpdateService] This install does not update itself — skipping.");
+                return false;
+            }
 
             var updateInfo = await _manager.CheckForUpdatesAsync();
             Console.WriteLine($"[UpdateService] CheckForUpdatesAsync returned: {(updateInfo == null ? "null (no update)" : "UpdateInfo (update available)")}");

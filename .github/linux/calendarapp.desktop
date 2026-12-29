@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CalendarApp
+Comment=Gregorian, Julian and Biblical calendar
+Exec=calendarapp
+Icon=calendarapp
+Terminal=false
+Categories=Office;Calendar;
