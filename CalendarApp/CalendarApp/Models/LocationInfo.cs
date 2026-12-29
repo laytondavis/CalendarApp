@@ -15,6 +15,12 @@ public record LocationInfo(
     public bool HasElevation => Elevation.HasValue;
 
     /// <summary>
+    /// Optional per-location minimum lunar illumination (percent) for starting a Biblical month.
+    /// Null = use the global setting.
+    /// </summary>
+    public double? CrescentThresholdOverride { get; init; }
+
+    /// <summary>
     /// Gets the TimeZoneInfo for this location.
     /// </summary>
     public TimeZoneInfo TimeZone => TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);

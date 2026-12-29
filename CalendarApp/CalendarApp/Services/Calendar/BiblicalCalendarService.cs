@@ -35,6 +35,13 @@ public class BiblicalCalendarService : ICalendarCalculationService
         return TimeZoneInfo.Local.Id; // last-resort fallback
     }
 
+    /// <summary>
+    /// Global minimum lunar illumination (percent, 0-100) required at the opening sunset of a
+    /// Biblical month. 0 = month starts at the first sunset after conjunction. A location's
+    /// own <see cref="LocationInfo.CrescentThresholdOverride"/> takes precedence.
+    /// </summary>
+    public double GlobalCrescentThresholdPercent { get; set; } = 0;
+
     public BiblicalCalendarService(
         IAstronomicalService astronomicalService,
         ILocationService locationService)
@@ -325,7 +332,7 @@ public class BiblicalCalendarService : ICalendarCalculationService
     internal DateTime GetFirstDayAfterConjunction(DateTime conjunctionUtc, LocationInfo location)
     {
         // The new Biblical month begins at the first sunset after the conjunction
-        // where the moon is at least 1% illuminated.
+        // (optionally requiring a minimum lunar illumination — see below).
         //
         // Month-grid cells are keyed by Gregorian midnight (00:00 local).  The first
         // grid cell that belongs to the new month is the one whose midnight falls after
@@ -347,10 +354,9 @@ public class BiblicalCalendarService : ICalendarCalculationService
         //     → first Biblical day = D+1 sunset → D+2 sunset
         //     → first grid cell = D+2
         //
-        // Additionally, the moon must be at least 1% illuminated at sunset on the
-        // first day of the month. If not, the month is delayed one day at a time
-        // until the condition is met. In practice the moon reaches 1% within
-        // ~22.6 hours of conjunction, so at most one extra day is ever needed.
+        // If a minimum illumination is configured (global setting or per-location
+        // override), the month is delayed one day at a time until the moon meets it
+        // at the opening sunset.
 
         var tz = location.TimeZone;
 
@@ -372,13 +378,16 @@ public class BiblicalCalendarService : ICalendarCalculationService
             candidateDate = conjunctionLocal.Date.AddDays(2);
         }
 
-        // Illumination rule: the moon must show at least 0.14% illumination at the
-        // OPENING sunset of the new month's first day. The opening sunset for grid
-        // cell D+1 is sunset on D (the day before). Advance one day at a time until
-        // the condition is met. 0.14% ≈ 8.7 h post-conjunction — low enough to
-        // accept a genuine daytime-conjunction crescent (~16 h, ~0.5%) while still
-        // filtering out the near-zero illumination when the conjunction falls within
-        // minutes of the preceding sunset (~38 min → ~0.001%).
+        // Optional illumination rule: the moon must show at least the configured
+        // percentage of illumination at the OPENING sunset of the new month's first
+        // day (the opening sunset for grid cell D+1 is sunset on D). Advance one day
+        // at a time until the condition is met. The threshold is a user setting:
+        // a per-location override if present, otherwise the global value. The default
+        // of 0 means "first sunset after conjunction" with no illumination test.
+        var thresholdPercent = location.CrescentThresholdOverride ?? GlobalCrescentThresholdPercent;
+        if (thresholdPercent <= 0)
+            return candidateDate;
+
         const int maxAdvanceDays = 5; // safety cap
         for (int i = 0; i < maxAdvanceDays; i++)
         {
@@ -387,7 +396,7 @@ public class BiblicalCalendarService : ICalendarCalculationService
             // Strip Kind before converting so we always treat the value as being in `tz`
             var openingSunsetUtc = TimeZoneInfo.ConvertTimeToUtc(
                 DateTime.SpecifyKind(openingSunsetLocal, DateTimeKind.Unspecified), tz);
-            if (_astronomicalService.GetLunarIllumination(openingSunsetUtc) >= 0.14)
+            if (_astronomicalService.GetLunarIllumination(openingSunsetUtc) >= thresholdPercent)
                 return candidateDate;
             candidateDate = candidateDate.AddDays(1);
         }

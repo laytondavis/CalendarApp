@@ -38,7 +38,25 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IAstronomicalService _astronomicalService;
     private readonly CalendarDbContext _dbContext;
     private readonly IUpdateService _updateService;
+    private readonly CalendarApp.Services.Calendar.BiblicalCalendarService _biblicalService;
     private bool _isLoading = true;
+
+    // Crescent illumination threshold (percent). Edited from code-behind (lazy TabView), so
+    // these are plain observable values read once when the tab is populated.
+    [ObservableProperty]
+    private string _crescentThresholdText = "0";
+
+    [ObservableProperty]
+    private string _activeLocationOverrideText = string.Empty;
+
+    [ObservableProperty]
+    private string _activeLocationOverrideCaption = string.Empty;
+
+    [ObservableProperty]
+    private bool _canEditLocationOverride;
+
+    [ObservableProperty]
+    private string? _crescentStatus;
     private bool _googleCalendarSelectionChanged;
 
     // Theme
@@ -215,8 +233,10 @@ public partial class SettingsViewModel : ObservableObject
         CalendarDbContext dbContext,
         IGoogleAuthService googleAuthService,
         ISyncService syncService,
-        IUpdateService updateService)
+        IUpdateService updateService,
+        CalendarApp.Services.Calendar.BiblicalCalendarService biblicalService)
     {
+        _biblicalService = biblicalService;
         _navigator = navigator;
         _locationService = locationService;
         _astronomicalService = astronomicalService;
@@ -316,6 +336,10 @@ public partial class SettingsViewModel : ObservableObject
             var showGregorianEventsSetting = await GetSettingAsync("ShowGregorianEvents");
             var showJulianEventsSetting    = await GetSettingAsync("ShowJulianEvents");
             var showBiblicalEventsSetting  = await GetSettingAsync("ShowBiblicalEvents");
+            var crescentThresholdSetting   = await GetSettingAsync("CrescentThreshold");
+            if (TryParsePercent(crescentThresholdSetting, out var storedThreshold))
+                _biblicalService.GlobalCrescentThresholdPercent = storedThreshold;
+            CrescentThresholdText = FormatPercent(_biblicalService.GlobalCrescentThresholdPercent);
 
             Console.WriteLine($"[CalendarApp] Settings loaded from DB: Theme={themeSetting}, CalMode={calModeSetting}, LocMode={locationModeSetting}, AstroMode={astroModeSetting}, UseLastCalType={useLastCalTypeSetting}, ShowBiblicalHolidays={showBiblicalHolidaysSetting}");
 
@@ -416,10 +440,18 @@ public partial class SettingsViewModel : ObservableObject
                     DisplayName: displayName,
                     Coords: $"Lat: {e.Latitude:F4}   Lon: {e.Longitude:F4}",
                     IsActive: e.IsDefault,
-                    IsJerusalem: false));
+                    IsJerusalem: false,
+                    CrescentOverride: e.CrescentThresholdPercent));
             }
 
             SavedLocations = new ObservableCollection<SavedLocationItem>(items);
+
+            var activeItem = items.FirstOrDefault(i => i.IsActive && !i.IsJerusalem);
+            CanEditLocationOverride = activeItem != null;
+            ActiveLocationOverrideText = activeItem?.CrescentOverride is double ov ? FormatPercent(ov) : string.Empty;
+            ActiveLocationOverrideCaption = activeItem != null
+                ? $"Override for the active location ({activeItem.DisplayName}). Leave blank to use the global value."
+                : "Jerusalem (the built-in default) always uses the global value. Make a saved location active to give it its own override.";
             CanAddLocation = entities.Count < 8;
             IsLocationListFull = !CanAddLocation;
 
@@ -989,6 +1021,70 @@ public partial class SettingsViewModel : ObservableObject
 
     private bool _settingsClosedMessageSent;
 
+    // ── Crescent illumination threshold ──────────────────────────────────────
+
+    private static bool TryParsePercent(string? text, out double value)
+    {
+        value = 0;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var t = text.Trim().TrimEnd('%').Trim();
+        if (!double.TryParse(t, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out value) &&
+            !double.TryParse(t, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.CurrentCulture, out value))
+            return false;
+        return double.IsFinite(value) && value >= 0 && value <= 100;
+    }
+
+    private static string FormatPercent(double v) =>
+        v.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Validates and saves the global crescent threshold. Returns the text the box should show
+    /// (the canonical value on success, the previous value on invalid input).
+    /// </summary>
+    public async Task<string> CommitGlobalCrescentThresholdAsync(string? text)
+    {
+        if (!TryParsePercent(text, out var value))
+        {
+            CrescentStatus = "Enter a number from 0 to 100.";
+            CrescentThresholdText = FormatPercent(_biblicalService.GlobalCrescentThresholdPercent);
+            return CrescentThresholdText;
+        }
+
+        _biblicalService.GlobalCrescentThresholdPercent = value;
+        await SaveSettingAsync("CrescentThreshold", FormatPercent(value));
+        CrescentThresholdText = FormatPercent(value);
+        CrescentStatus = null;
+        return CrescentThresholdText;
+    }
+
+    /// <summary>
+    /// Validates and saves the crescent threshold override for the active saved location.
+    /// Blank clears the override. Returns the text the box should show.
+    /// </summary>
+    public async Task<string> CommitLocationCrescentOverrideAsync(string? text)
+    {
+        var active = SavedLocations.FirstOrDefault(i => i.IsActive && !i.IsJerusalem);
+        if (active == null) return string.Empty;
+
+        double? newValue;
+        if (string.IsNullOrWhiteSpace(text))
+            newValue = null;
+        else if (TryParsePercent(text, out var v))
+            newValue = v;
+        else
+        {
+            CrescentStatus = "Enter a number from 0 to 100, or leave blank.";
+            return ActiveLocationOverrideText;
+        }
+
+        await _locationService.SetCrescentThresholdAsync(active.Id, newValue);
+        await LoadSavedLocationsAsync();   // refreshes ActiveLocationOverrideText
+        CrescentStatus = null;
+        return ActiveLocationOverrideText;
+    }
+
     private async Task<string?> GetSettingAsync(string key)
     {
         try
@@ -1120,7 +1216,8 @@ public partial record SavedLocationItem(
     string DisplayName,
     string Coords,
     bool IsActive,
-    bool IsJerusalem)
+    bool IsJerusalem,
+    double? CrescentOverride = null)
 {
     /// <summary>True for all locations except Jerusalem (the permanent first entry).</summary>
     public bool IsRemovable => !IsJerusalem;

@@ -154,6 +154,38 @@
                                        Margin="0,4,0,0" />
                         </StackPanel>
 
+                        <!-- Crescent visibility threshold -->
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="Crescent Visibility Threshold (%)" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="A Biblical month begins at the first sunset after the new moon (conjunction) where the moon is at least this percent illuminated. 0 means conjunction only, with no visibility requirement."
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                <TextBox x:Name="CrescentThresholdTextBox"
+                                         PlaceholderText="0 – 100"
+                                         MinWidth="120" />
+                                <Button x:Name="CrescentThresholdResetButton" Content="Reset to 0" />
+                            </StackPanel>
+
+                            <TextBlock x:Name="LocationOverrideCaption"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,8,0,0" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                <TextBox x:Name="LocationOverrideTextBox"
+                                         PlaceholderText="Use global"
+                                         MinWidth="120" />
+                                <Button x:Name="LocationOverrideClearButton" Content="Clear override" />
+                            </StackPanel>
+
+                            <TextBlock x:Name="CrescentStatusText"
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource PrimaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
                     </StackPanel>
                 </ScrollViewer>
             </TabViewItem>

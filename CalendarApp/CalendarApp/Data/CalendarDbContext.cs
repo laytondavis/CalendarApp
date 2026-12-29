@@ -44,6 +44,7 @@ public class CalendarDbContext
         await TryAddColumnAsync("Locations", "ZipCode", "TEXT");
         await TryAddColumnAsync("Locations", "County", "TEXT");
         await TryAddColumnAsync("Locations", "State", "TEXT");
+        await TryAddColumnAsync("Locations", "CrescentThresholdPercent", "REAL");
 
         await TryAddColumnAsync("Events", "EventScopeValue", "INTEGER DEFAULT 0");
         await TryAddColumnAsync("Events", "GoogleAccountAlias", "TEXT DEFAULT ''");

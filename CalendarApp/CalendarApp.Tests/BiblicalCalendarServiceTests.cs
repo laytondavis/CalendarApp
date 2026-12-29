@@ -349,6 +349,77 @@ public class BiblicalCalendarServiceTests
         daysBetween.Should().BeInRange(29, 31,
             because: "Biblical months span one synodic month (~29.53 days)");
     }
+
+    // ========== Crescent illumination threshold (global setting + per-location override) ==========
+
+    private static async Task<BiblicalCalendarService> CreateServiceAsync(
+        double globalThreshold, double? locationOverride)
+    {
+        var location = Jerusalem with { CrescentThresholdOverride = locationOverride };
+        var service = new BiblicalCalendarService(
+            new AstronomicalService(new System.Net.Http.HttpClient()),
+            new StubLocationService(location))
+        {
+            GlobalCrescentThresholdPercent = globalThreshold
+        };
+        await service.InitializeLocationAsync();
+        return service;
+    }
+
+    private static IEnumerable<DateTime> MonthStarts(BiblicalCalendarService service) =>
+        Enumerable.Range(1, 12).Select(m => service.GetFirstDayOfMonth(2024, m).GregorianEquivalent.Date);
+
+    [Test]
+    public void CrescentThreshold_DefaultIsZero()
+    {
+        _service.GlobalCrescentThresholdPercent.Should().Be(0);
+    }
+
+    [Test]
+    public async Task CrescentThreshold_HigherGlobalNeverStartsMonthsEarlier_AndDelaysSome()
+    {
+        var none = MonthStarts(await CreateServiceAsync(0, null)).ToList();
+        var strict = MonthStarts(await CreateServiceAsync(100, null)).ToList();
+
+        // An (impossible) 100% requirement hits the 5-day safety cap, so months start later.
+        for (int i = 0; i < none.Count; i++)
+            strict[i].Should().BeAfter(none[i], because: $"month {i + 1} should be delayed by a 100% requirement");
+    }
+
+    [Test]
+    public async Task CrescentThreshold_LocationOverrideTakesPrecedenceOverGlobal()
+    {
+        var baseline = MonthStarts(await CreateServiceAsync(0, null)).ToList();
+
+        // Global is strict, but the location overrides it back to 0 → same as baseline.
+        var overriddenToZero = MonthStarts(await CreateServiceAsync(100, 0)).ToList();
+        overriddenToZero.Should().Equal(baseline);
+
+        // Global is 0, but the location demands 100% → later than baseline.
+        var overriddenStrict = MonthStarts(await CreateServiceAsync(0, 100)).ToList();
+        overriddenStrict.Should().NotEqual(baseline);
+    }
+
+    [Test]
+    public async Task CrescentThreshold_NullOverrideFallsBackToGlobal()
+    {
+        var viaGlobal = MonthStarts(await CreateServiceAsync(100, null)).ToList();
+        var viaOverride = MonthStarts(await CreateServiceAsync(0, 100)).ToList();
+        viaGlobal.Should().Equal(viaOverride);
+    }
+
+    [Test]
+    public async Task CrescentThreshold_ZeroStartsMonthOnFirstSunsetAfterConjunction()
+    {
+        // Month starts are at most ~1 day apart from a small (0.14%) requirement and never earlier.
+        var zero = MonthStarts(await CreateServiceAsync(0, null)).ToList();
+        var small = MonthStarts(await CreateServiceAsync(0.14, null)).ToList();
+        for (int i = 0; i < zero.Count; i++)
+        {
+            small[i].Should().BeOnOrAfter(zero[i]);
+            (small[i] - zero[i]).TotalDays.Should().BeLessThanOrEqualTo(1);
+        }
+    }
 }
 
 // ========== Test Infrastructure ==========
@@ -385,4 +456,6 @@ internal class StubLocationService : ILocationService
         => Task.FromResult(0);
     public Task SetActiveLocationAsync(int id) => Task.CompletedTask;
     public Task DeleteLocationAsync(int id) => Task.CompletedTask;
+    public Task SetCrescentThresholdAsync(int id, double? percent) => Task.CompletedTask;
+    public Task<LocationInfo?> GetGpsLocationAsync() => Task.FromResult<LocationInfo?>(null);
 }

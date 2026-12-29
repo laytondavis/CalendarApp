@@ -40,4 +40,10 @@ public class LocationEntity
     public string? State { get; set; }
 
     public DateTime LastUpdatedUtc { get; set; }
+
+    /// <summary>
+    /// Optional per-location minimum lunar illumination (percent, 0-100) required at the
+    /// opening sunset of a Biblical month. Null = use the global setting.
+    /// </summary>
+    public double? CrescentThresholdPercent { get; set; }
 }

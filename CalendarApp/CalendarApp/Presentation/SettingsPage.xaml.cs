@@ -57,6 +57,64 @@ public sealed partial class SettingsPage : Page
     /// so user interactions are pushed back to the ViewModel (since {Binding} may
     /// not be connected due to TabView lazy content realization).
     /// </summary>
+    private bool _crescentControlsWired;
+
+    /// <summary>
+    /// Wires the crescent-threshold TextBoxes in code-behind (same lazy TabView workaround
+    /// as the other Tab 1 controls). Values are committed when the box loses focus.
+    /// </summary>
+    private void WireCrescentThresholdControls(SettingsViewModel vm)
+    {
+        if (FindName("CrescentThresholdTextBox") is not TextBox globalBox ||
+            FindName("LocationOverrideTextBox") is not TextBox overrideBox)
+        {
+            Console.WriteLine("[SettingsPage] Crescent threshold controls not found via FindName");
+            return;
+        }
+
+        var caption = FindName("LocationOverrideCaption") as TextBlock;
+        var status  = FindName("CrescentStatusText") as TextBlock;
+
+        void Refresh()
+        {
+            globalBox.Text = vm.CrescentThresholdText;
+            overrideBox.Text = vm.ActiveLocationOverrideText;
+            overrideBox.IsEnabled = vm.CanEditLocationOverride;
+            if (caption != null) caption.Text = vm.ActiveLocationOverrideCaption;
+            if (status != null) status.Text = vm.CrescentStatus ?? string.Empty;
+            if (FindName("LocationOverrideClearButton") is Button clr) clr.IsEnabled = vm.CanEditLocationOverride;
+        }
+
+        Refresh();
+
+        // Only attach handlers once even if the tab is populated again.
+        if (_crescentControlsWired) return;
+        _crescentControlsWired = true;
+
+        globalBox.LostFocus += async (_, _) =>
+        {
+            globalBox.Text = await vm.CommitGlobalCrescentThresholdAsync(globalBox.Text);
+            Refresh();
+        };
+        overrideBox.LostFocus += async (_, _) =>
+        {
+            await vm.CommitLocationCrescentOverrideAsync(overrideBox.Text);
+            Refresh();
+        };
+        if (FindName("CrescentThresholdResetButton") is Button reset)
+            reset.Click += async (_, _) =>
+            {
+                await vm.CommitGlobalCrescentThresholdAsync("0");
+                Refresh();
+            };
+        if (FindName("LocationOverrideClearButton") is Button clear)
+            clear.Click += async (_, _) =>
+            {
+                await vm.CommitLocationCrescentOverrideAsync(string.Empty);
+                Refresh();
+            };
+    }
+
     private void PopulateTab1Controls(SettingsViewModel vm)
     {
         Console.WriteLine($"[SettingsPage] PopulateTab1Controls: Theme={vm.SelectedThemeIndex}, CalMode={vm.SelectedCalendarModeIndex}, " +
@@ -100,6 +158,8 @@ public sealed partial class SettingsPage : Page
             WireCheckBox("ShowGregorianEventsCheckBox", vm.ShowGregorianEvents, v => vm.ShowGregorianEvents = v);
             WireCheckBox("ShowJulianEventsCheckBox", vm.ShowJulianEvents, v => vm.ShowJulianEvents = v);
             WireCheckBox("ShowBiblicalEventsCheckBox", vm.ShowBiblicalEvents, v => vm.ShowBiblicalEvents = v);
+
+            WireCrescentThresholdControls(vm);
 
             Console.WriteLine("[SettingsPage] PopulateTab1Controls — done");
         }

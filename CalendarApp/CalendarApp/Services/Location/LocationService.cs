@@ -185,6 +185,18 @@ public class LocationService : ILocationService
         Console.WriteLine($"[CalendarApp] LocationService: set active location Id={id}");
     }
 
+    public async Task SetCrescentThresholdAsync(int id, double? percent)
+    {
+        await _context.InitializeAsync();
+
+        var entity = await _context.Connection.Table<LocationEntity>()
+            .FirstOrDefaultAsync(l => l.Id == id && !l.IsFromGps);
+        if (entity == null) return;
+
+        entity.CrescentThresholdPercent = percent;
+        await _context.Connection.UpdateAsync(entity);
+    }
+
     public async Task DeleteLocationAsync(int id)
     {
         await _context.InitializeAsync();
@@ -345,6 +357,9 @@ public class LocationService : ILocationService
             entity.Latitude,
             entity.Longitude,
             entity.Elevation,
-            entity.TimeZoneId);
+            entity.TimeZoneId)
+        {
+            CrescentThresholdOverride = entity.CrescentThresholdPercent
+        };
     }
 }
