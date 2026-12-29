@@ -1,0 +1,119 @@
+name: Linux AppImage
+
+# Builds the Linux AppImage and checks that it starts on each supported distro.
+# Called by release.yml for tagged releases; can also be run on its own to test
+# without creating a release.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (e.g. 1.2.3)'
+        required: true
+        default: '0.0.1'
+  push:
+    branches:
+      - 'feat/linux*'
+
+jobs:
+  build:
+    name: Build AppImage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install Velopack CLI
+        run: dotnet tool install -g vpk
+
+      - name: Decode Google credentials
+        shell: pwsh
+        env:
+          CREDS_B64: ${{ secrets.GOOGLE_CREDENTIALS_JSON_BASE64 }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:CREDS_B64)) {
+            Write-Warning "GOOGLE_CREDENTIALS_JSON_BASE64 secret is not set — Google sign-in will be unavailable."
+          } else {
+            $bytes = [System.Convert]::FromBase64String(($env:CREDS_B64 -replace '[^A-Za-z0-9+/=]', ''))
+            [System.IO.File]::WriteAllBytes("$PWD/CalendarApp/CalendarApp/credentials.json", $bytes)
+          }
+
+      # TargetFrameworks is narrowed so the Android workload isn't needed here.
+      # UseMonoRuntime=false: there is no Mono runtime pack for linux-x64.
+      - name: Publish (self-contained)
+        run: >
+          dotnet publish CalendarApp/CalendarApp/CalendarApp.csproj
+          -c Release
+          -f net10.0-desktop
+          -r linux-x64
+          --self-contained true
+          -o publish/linux
+          -p:TargetFrameworks=net10.0-desktop
+          -p:UseMonoRuntime=false
+          -p:Version=${{ inputs.version || '0.0.1' }}
+          -p:ApplicationDisplayVersion=${{ inputs.version || '0.0.1' }}
+
+      - name: Pack with Velopack
+        run: >
+          vpk pack
+          --packId CalendarApp
+          --packVersion ${{ inputs.version || '0.0.1' }}
+          --packDir publish/linux
+          --outputDir releases/linux
+          --mainExe CalendarApp
+          --icon publish/linux/Assets/Icons/iconLogo.altform-lightunplated_targetsize-256.png
+
+      - name: Upload Linux release files
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: releases/linux/
+
+  smoke:
+    name: Starts on ${{ matrix.image }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - 'ubuntu:22.04'    # also the base of Linux Mint 21
+          - 'ubuntu:24.04'    # also the base of Linux Mint 22
+          - 'ubuntu:26.04'
+          - 'debian:12'
+          - 'debian:13'
+          - 'fedora:latest'
+          - 'almalinux:8'     # also stands in for Rocky and RHEL
+          - 'almalinux:9'
+          - 'almalinux:10'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-release
+          path: app
+
+      - name: Start a virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+          Xvfb :99 -ac -screen 0 1280x800x24 &
+          sleep 3
+
+      - name: Run the AppImage
+        run: >
+          docker run --rm --ipc=host
+          -v /tmp/.X11-unix:/tmp/.X11-unix
+          -v "$PWD:/work"
+          -e DISPLAY=:99
+          ${{ matrix.image }}
+          bash /work/.github/scripts/linux-smoke.sh
