@@ -1,4 +1,4 @@
-// Android-only file — only compiled for net9.0-android
+// Android-only file — only compiled for net10.0-android
 #if __ANDROID__
 using Google.Apis.Auth.OAuth2.Requests;
 using Google.Apis.Auth.OAuth2.Responses;

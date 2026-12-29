@@ -1,7 +1,7 @@
 <Project Sdk="Uno.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net9.0-android;net9.0-browserwasm;net9.0-desktop;net9.0</TargetFrameworks>
-    <!-- iOS removed - requires macOS to build. Add back: net9.0-ios when building on Mac -->
+    <TargetFrameworks>net10.0-android;net10.0-browserwasm;net10.0-desktop;net10.0</TargetFrameworks>
+    <!-- iOS removed - requires macOS to build. Add back: net10.0-ios when building on Mac -->
 
     <OutputType>Exe</OutputType>
     <UnoSingleProject>true</UnoSingleProject>
@@ -49,8 +49,8 @@
     <PackageReference Include="Google.Apis.Auth" />
   </ItemGroup>
 
-  <!-- Velopack: auto-update support for desktop builds only -->
-  <ItemGroup Condition="$(TargetFramework.Contains('desktop'))">
+  <!-- Velopack: auto-update. UpdateService uses it on every non-Android target (#if !__ANDROID__). -->
+  <ItemGroup Condition="!$(TargetFramework.Contains('android'))">
     <PackageReference Include="Velopack" />
   </ItemGroup>
 
