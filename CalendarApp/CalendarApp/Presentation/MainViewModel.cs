@@ -1250,13 +1250,19 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>The date to show after moving one month of the current calendar.</summary>
+    private DateTime StepMonth(int direction)
+        => _calendarService is BiblicalCalendarService biblical
+            ? biblical.GetAdjacentMonthDate(DisplayDate, direction)
+            : DisplayDate.AddMonths(direction);
+
     private async Task NavigatePreviousAsync()
     {
         DisplayDate = CurrentViewType switch
         {
             CalendarViewType.Day => DisplayDate.AddDays(-1),
             CalendarViewType.Week => DisplayDate.AddDays(-7),
-            CalendarViewType.Month => DisplayDate.AddMonths(-1),
+            CalendarViewType.Month => StepMonth(-1),
             CalendarViewType.Year => DisplayDate.AddYears(-1),
             CalendarViewType.Agenda => DisplayDate.AddDays(-30),
             _ => DisplayDate.AddMonths(-1)
@@ -1270,7 +1276,7 @@ public partial class MainViewModel : ObservableObject
         {
             CalendarViewType.Day => DisplayDate.AddDays(1),
             CalendarViewType.Week => DisplayDate.AddDays(7),
-            CalendarViewType.Month => DisplayDate.AddMonths(1),
+            CalendarViewType.Month => StepMonth(1),
             CalendarViewType.Year => DisplayDate.AddYears(1),
             CalendarViewType.Agenda => DisplayDate.AddDays(30),
             _ => DisplayDate.AddMonths(1)

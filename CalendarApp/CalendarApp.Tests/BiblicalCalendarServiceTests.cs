@@ -41,6 +41,32 @@ public class BiblicalCalendarServiceTests
         _service.Mode.Should().Be(CalendarMode.Biblical);
     }
 
+    // ========== Month stepping ==========
+
+    [TestCase(1, 0)]
+    [TestCase(-1, 0)]
+    [TestCase(1, 1.5)]
+    [TestCase(-1, 1.5)]
+    public void GetAdjacentMonthDate_VisitsEveryMonthOnce(int direction, double threshold)
+    {
+        _service.GlobalCrescentThresholdPercent = threshold;
+
+        // Every date of a year, so that month ends and year boundaries are all covered
+        for (var start = new DateTime(2026, 1, 1); start.Year == 2026; start = start.AddDays(1))
+        {
+            var before = _service.GetDateForDateTime(start);
+            var moved = _service.GetAdjacentMonthDate(start, direction);
+            var after = _service.GetDateForDateTime(moved);
+
+            var (earlier, later) = direction > 0 ? (start, moved) : (moved, start);
+            var monthStarts = Enumerable.Range(1, (later - earlier).Days)
+                .Count(i => _service.GetDateForDateTime(earlier.AddDays(i)).Day == 1);
+
+            monthStarts.Should().Be(1, $"{start:d} should move exactly one month");
+            after.Day.Should().BeInRange(Math.Min(before.Day, 28), before.Day, $"{start:d} should keep its day");
+        }
+    }
+
     // ========== GetDateForDateTime - Basic Sanity ==========
 
     [Test]
