@@ -44,6 +44,8 @@ public sealed partial class MainPage : Page
         // ManipulationModes flags — must use the bitwise enum combination instead.
         // No inertia: the swipe acts while the finger is moving, so there is no glide to wait for.
         RootGrid.ManipulationMode = Microsoft.UI.Xaml.Input.ManipulationModes.TranslateX;
+
+        InitializeMonthGrids();
     }
 
     private void OnDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
@@ -77,7 +79,12 @@ public sealed partial class MainPage : Page
             else DispatcherQueue.TryEnqueue(() => action());
         }
 
-        if (e.PropertyName == nameof(MainViewModel.MonthDays))
+        // Coming back to the month view, or switching calendar, should not slide.
+        if (e.PropertyName is nameof(MainViewModel.CurrentViewType) or nameof(MainViewModel.CurrentCalendarMode))
+        {
+            RunOnUI(ForgetRenderedMonth);
+        }
+        else if (e.PropertyName == nameof(MainViewModel.MonthDays))
         {
             RunOnUI(() =>
             {
@@ -105,54 +112,6 @@ public sealed partial class MainPage : Page
                 }
             });
         }
-    }
-
-    private readonly List<MonthDayCell> _monthCells = new();
-
-    private void BuildMonthGrid(ObservableCollection<CalendarDayViewModel> days)
-    {
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-
-        if (_monthCells.Count == 0 && days.Count > 0)
-        {
-            for (int i = 0; i < 42; i++)
-            {
-                var cell = new MonthDayCell(evt => _viewModel?.EditEventCommand.Execute(evt));
-                Grid.SetRow(cell.Root, i / 7);
-                Grid.SetColumn(cell.Root, i % 7);
-                MonthGrid.Children.Add(cell.Root);
-                _monthCells.Add(cell);
-            }
-        }
-
-        var theme = new MonthCellTheme(
-            GetPrimaryTextBrush(),
-            GetSecondaryTextBrush(),
-            GetDividerBrush(),
-            (Brush)Application.Current.Resources["PrimaryBrush"],
-            Services.ThemeApplier.Uses3DBevels);
-
-        for (int i = 0; i < _monthCells.Count; i++)
-        {
-            if (i < days.Count)
-                _monthCells[i].Update(days[i], theme);
-            else
-                _monthCells[i].Root.Visibility = Visibility.Collapsed;
-        }
-
-        LogMonthGridTiming(watch);
-    }
-
-    /// <summary>Logs how long the grid update and the following layout pass took.</summary>
-    private void LogMonthGridTiming(System.Diagnostics.Stopwatch watch)
-    {
-        var updateMs = watch.ElapsedMilliseconds;
-        void OnLayout(object? sender, object e)
-        {
-            MonthGrid.LayoutUpdated -= OnLayout;
-            Console.WriteLine($"[Perf] Month grid: update {updateMs} ms, through layout {watch.ElapsedMilliseconds} ms");
-        }
-        MonthGrid.LayoutUpdated += OnLayout;
     }
 
     // ========== YEAR JUMP ==========

@@ -217,25 +217,12 @@
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </Grid>
 
-                <!-- Calendar Days Grid - built in code-behind -->
-                <Grid x:Name="MonthGrid" Grid.Row="1" Margin="0,8,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <!-- Calendar Days - cells are built in code-behind. There are two grids so that
+                     the old month can slide out while the new one slides in. -->
+                <Grid x:Name="MonthHost" Grid.Row="1" Margin="0,8,0,0"
+                      SizeChanged="OnMonthHostSizeChanged">
+                    <Grid x:Name="MonthGridA" VerticalAlignment="Top" />
+                    <Grid x:Name="MonthGridB" VerticalAlignment="Top" Visibility="Collapsed" />
                 </Grid>
             </Grid>
         </ScrollViewer>
