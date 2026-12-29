@@ -802,6 +802,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        var generation = _loadGeneration;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         List<CalendarDate> monthGrid;
         try
@@ -820,9 +821,13 @@ public partial class MainViewModel : ObservableObject
         var firstDate = monthGrid.First().GregorianEquivalent;
         var lastDate = monthGrid.Last().GregorianEquivalent.AddDays(1);
         var events = await GetFilteredEventsAsync(firstDate, lastDate);
+        var eventsMs = watch.ElapsedMilliseconds - gridMs;
         var sunsetByDate = GetSunsetTimesForRange(firstDate, lastDate);
         var eventsByDate = BuildEventsByDate(events, sunsetByDate);
         var holidays = await GetBiblicalHolidaysForRangeAsync(firstDate, lastDate);
+
+        // A newer navigation started while we were querying; let it draw instead.
+        if (generation != _loadGeneration) return;
 
         var queryMs = watch.ElapsedMilliseconds;
         var dayViewModels = new ObservableCollection<CalendarDayViewModel>();
@@ -858,7 +863,7 @@ public partial class MainViewModel : ObservableObject
             });
         }
 
-        Console.WriteLine($"[Perf] Month data: grid {gridMs} ms, events+holidays {queryMs - gridMs} ms, cell data {watch.ElapsedMilliseconds - queryMs} ms");
+        Console.WriteLine($"[Perf] Month data: grid {gridMs} ms, events {eventsMs} ms, holidays etc. {queryMs - gridMs - eventsMs} ms, cell data {watch.ElapsedMilliseconds - queryMs} ms");
         MonthDays = dayViewModels;
     }
 
