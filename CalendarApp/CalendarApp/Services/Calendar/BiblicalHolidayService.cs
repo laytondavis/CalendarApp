@@ -13,6 +13,7 @@ namespace CalendarApp.Services.Calendar;
 /// Holy days computed:
 ///   Month 1: Passover (14th), Unleavened Bread (15th–21st), Wave Sheaf, Pentecost
 ///   Month 7: Trumpets (1st), Atonement (10th), Tabernacles (15th–21st), Last Great Day (22nd)
+///   Month 8: Hanukkah (26th, for 8 days)
 /// </summary>
 public class BiblicalHolidayService : IBiblicalHolidayService
 {
@@ -135,6 +136,21 @@ public class BiblicalHolidayService : IBiblicalHolidayService
 
         // Last Great Day — 22nd of Month 7 (day following Tabernacles)
         holidays.Add(new BiblicalHoliday("Last Great Day", month7Start.AddDays(21)));
+
+        // ── Winter feast: Hanukkah ───────────────────────────────────────────
+
+        // Starts on the 26th of Month 8 (Cheshvan) and lasts 8 days, so it ends on
+        // Kislev 3 after a 30-day Cheshvan and on Kislev 4 after a 29-day one.
+        var month8Conjunction = _astronomicalService.CalculateNextNewMoon(month7Start.AddDays(1));
+        var month8Start = GetFirstDayAfterConjunction(month8Conjunction, location);
+        var hanukkahStart = month8Start.AddDays(25);
+        for (int d = 0; d < 8; d++)
+        {
+            var name = d == 0 ? "Hanukkah (1st day)"
+                     : d == 7 ? "Hanukkah (8th day)"
+                     : $"Hanukkah (day {d + 1})";
+            holidays.Add(new BiblicalHoliday(name, hanukkahStart.AddDays(d)));
+        }
 
         return holidays;
     }
