@@ -1,6 +1,6 @@
 <Project Sdk="Uno.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net9.0-android;net9.0-browserwasm;net9.0-desktop;net9.0</TargetFrameworks>
+    <TargetFrameworks>net10.0-android;net10.0-browserwasm;net10.0-desktop;net10.0</TargetFrameworks>
     <!-- iOS removed - requires macOS to build. Add back: net9.0-ios when building on Mac -->
 
     <OutputType>Exe</OutputType>
