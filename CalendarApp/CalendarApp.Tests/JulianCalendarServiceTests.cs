@@ -94,7 +94,7 @@ public class JulianCalendarServiceTests
         var result = _service.GetDateForDateTime(gregorian);
 
         result.CrossReference.Should().NotBeNullOrEmpty();
-        result.CrossReference.Should().Contain("Gregorian");
+        result.CrossReference.Should().Be(result.GregorianEquivalent.ToString("M/d/yyyy"));
     }
 
     // ========== GetGregorianDateTime ==========
@@ -278,6 +278,6 @@ public class JulianCalendarServiceTests
         var julianDate = _service.GetDateForDateTime(gregorian);
         var crossRef = _service.GetCrossReferenceDisplay(julianDate);
 
-        crossRef.Should().Contain("Gregorian");
+        crossRef.Should().Be(julianDate.GregorianEquivalent.ToString("M/d/yyyy"));
     }
 }

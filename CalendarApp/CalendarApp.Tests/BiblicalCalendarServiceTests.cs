@@ -78,7 +78,7 @@ public class BiblicalCalendarServiceTests
     {
         var result = _service.GetDateForDateTime(new DateTime(2024, 4, 15, 12, 0, 0));
         result.CrossReference.Should().NotBeNullOrEmpty();
-        result.CrossReference.Should().Contain("Gregorian");
+        result.CrossReference.Should().Be(result.GregorianEquivalent.ToString("M/d/yyyy"));
     }
 
     // ========== Day Boundary at Sunset ==========
@@ -333,7 +333,7 @@ public class BiblicalCalendarServiceTests
     {
         var date = _service.GetDateForDateTime(new DateTime(2024, 5, 1, 12, 0, 0));
         var display = _service.GetCrossReferenceDisplay(date);
-        display.Should().Contain("Gregorian");
+        display.Should().Be(date.GregorianEquivalent.ToString("M/d/yyyy"));
     }
 
     // ========== Consistency: first day of successive months are ~29-30 days apart ==========
