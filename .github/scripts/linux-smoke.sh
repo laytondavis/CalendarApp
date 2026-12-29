@@ -13,6 +13,10 @@ else
     fontconfig freetype mesa-libGL mesa-libEGL dejavu-sans-fonts >/dev/null
 fi
 
+# Real installs have a machine ID; some container images leave it empty, which
+# crashes the D-Bus library the UI toolkit uses.
+[ -s /etc/machine-id ] || tr -d '-' </proc/sys/kernel/random/uuid >/etc/machine-id
+
 export HOME=/tmp/home
 # Containers have no FUSE, so let the AppImage unpack itself instead.
 export APPIMAGE_EXTRACT_AND_RUN=1
