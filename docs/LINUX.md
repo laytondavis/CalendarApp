@@ -30,12 +30,12 @@ A normal desktop install already has most of what is needed. Minimal installs ma
 sudo apt install libicu-dev libx11-6 libxext6 libxi6 libxrandr2 libxcursor1 libfontconfig1 libfreetype6 libgl1 libegl1 fonts-dejavu-core
 ```
 
-AppImages also need FUSE 2: `libfuse2` (`libfuse2t64` on Ubuntu 24.04 and later).
+AppImages also need FUSE: `fuse3` (usually already installed) and `libfuse2` (`libfuse2t64` on Ubuntu 24.04 and later).
 
 **Fedora, AlmaLinux, Rocky, RHEL**
 
 ```
-sudo dnf install libicu libX11 libXext libXi libXrandr libXcursor fontconfig freetype mesa-libGL mesa-libEGL dejavu-sans-fonts fuse-libs
+sudo dnf install libicu libX11 libXext libXi libXrandr libXcursor fontconfig freetype mesa-libGL mesa-libEGL dejavu-sans-fonts fuse fuse-libs
 ```
 
 Without FUSE you can still run it with `./CalendarApp.AppImage --appimage-extract-and-run`.
