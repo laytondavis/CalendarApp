@@ -41,6 +41,31 @@ public class BiblicalCalendarServiceTests
         _service.Mode.Should().Be(CalendarMode.Biblical);
     }
 
+    // ========== Year stepping ==========
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void GetAdjacentYearDate_KeepsMonthAndDay(int direction)
+    {
+        var sawAdarII = false;
+
+        // Three years, to include a 13-month year
+        for (var start = new DateTime(2024, 1, 1); start.Year < 2027; start = start.AddDays(1))
+        {
+            var before = _service.GetDateForDateTime(start);
+            var after = _service.GetDateForDateTime(_service.GetAdjacentYearDate(start, direction));
+            sawAdarII |= before.Month == 13;
+
+            after.Year.Should().Be(before.Year + direction, $"{start:d} should move one year");
+            // Adar II (13) falls back to Adar (12); no two years in a row have 13 months
+            after.Month.Should().Be(before.Month == 13 ? 12 : before.Month,
+                $"{start:d} should keep its month");
+            after.Day.Should().BeInRange(Math.Min(before.Day, 29), before.Day, $"{start:d} should keep its day");
+        }
+
+        sawAdarII.Should().BeTrue();
+    }
+
     // ========== Month stepping ==========
 
     [TestCase(1, 0)]
