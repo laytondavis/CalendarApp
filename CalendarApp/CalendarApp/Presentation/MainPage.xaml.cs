@@ -108,216 +108,52 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private readonly List<MonthDayCell> _monthCells = new();
+
     private void BuildMonthGrid(ObservableCollection<CalendarDayViewModel> days)
     {
-        MonthGrid.Children.Clear();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
 
-        for (int i = 0; i < days.Count && i < 42; i++)
+        if (_monthCells.Count == 0 && days.Count > 0)
         {
-            var day = days[i];
-            int row = i / 7;
-            int col = i % 7;
-
-            var cell = CreateDayCell(day);
-            Grid.SetRow(cell, row);
-            Grid.SetColumn(cell, col);
-            MonthGrid.Children.Add(cell);
+            for (int i = 0; i < 42; i++)
+            {
+                var cell = new MonthDayCell(evt => _viewModel?.EditEventCommand.Execute(evt));
+                Grid.SetRow(cell.Root, i / 7);
+                Grid.SetColumn(cell.Root, i % 7);
+                MonthGrid.Children.Add(cell.Root);
+                _monthCells.Add(cell);
+            }
         }
+
+        var theme = new MonthCellTheme(
+            GetPrimaryTextBrush(),
+            GetSecondaryTextBrush(),
+            GetDividerBrush(),
+            (Brush)Application.Current.Resources["PrimaryBrush"],
+            Services.ThemeApplier.Uses3DBevels);
+
+        for (int i = 0; i < _monthCells.Count; i++)
+        {
+            if (i < days.Count)
+                _monthCells[i].Update(days[i], theme);
+            else
+                _monthCells[i].Root.Visibility = Visibility.Collapsed;
+        }
+
+        LogMonthGridTiming(watch);
     }
 
-    private Border CreateDayCell(CalendarDayViewModel day)
+    /// <summary>Logs how long the grid update and the following layout pass took.</summary>
+    private void LogMonthGridTiming(System.Diagnostics.Stopwatch watch)
     {
-        var border = new Border
+        var updateMs = watch.ElapsedMilliseconds;
+        void OnLayout(object? sender, object e)
         {
-            MinHeight = 80,
-            Padding = new Thickness(4),
-        };
-
-        // 3D beveled borders for XP / Classic macOS themes;
-        // flat single-pixel border for modern/flat themes
-        if (Services.ThemeApplier.Uses3DBevels)
-        {
-            // Raised 3D effect: light top/left, dark bottom/right
-            border.BorderBrush = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 128, 128, 128));
-            border.BorderThickness = new Thickness(1, 1, 2, 2);
-            border.Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(20, 255, 255, 255));
+            MonthGrid.LayoutUpdated -= OnLayout;
+            Console.WriteLine($"[Perf] Month grid: update {updateMs} ms, through layout {watch.ElapsedMilliseconds} ms");
         }
-        else
-        {
-            border.BorderBrush = GetDividerBrush();
-            border.BorderThickness = new Thickness(0, 0, 1, 1);
-        }
-
-        var grid = new Grid();
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        // Day number - top left
-        var dayNumberContainer = new Grid
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(2, 2, 0, 0)
-        };
-
-        if (day.IsToday)
-        {
-            var todayCircle = new Microsoft.UI.Xaml.Shapes.Ellipse
-            {
-                Width = 28,
-                Height = 28,
-                Fill = (Brush)Application.Current.Resources["PrimaryBrush"]
-            };
-            dayNumberContainer.Children.Add(todayCircle);
-        }
-
-        var dayText = new TextBlock
-        {
-            Text = day.Day.ToString(),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 14,
-            Opacity = day.IsCurrentMonth ? 1.0 : 0.4,
-            Foreground = day.IsToday
-                ? new SolidColorBrush(Colors.White)
-                : GetPrimaryTextBrush()
-        };
-
-        if (day.IsToday)
-        {
-            dayText.FontWeight = new Windows.UI.Text.FontWeight { Weight = 700 };
-        }
-
-        dayNumberContainer.Children.Add(dayText);
-        Grid.SetRow(dayNumberContainer, 0);
-        grid.Children.Add(dayNumberContainer);
-
-        // Info area: cross reference, day start, lunar conjunction
-        var infoPanel = new StackPanel { Margin = new Thickness(4, 0, 0, 0) };
-
-        if (day.HasCrossReference)
-        {
-            infoPanel.Children.Add(new TextBlock
-            {
-                Text = day.CrossReference ?? "",
-                FontSize = 9,
-                Foreground = GetSecondaryTextBrush(),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxLines = 1
-            });
-        }
-
-        if (day.HasDayStartDisplay)
-        {
-            infoPanel.Children.Add(new TextBlock
-            {
-                Text = day.DayStartDisplay ?? "",
-                FontSize = 9,
-                Foreground = GetSecondaryTextBrush(),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxLines = 1
-            });
-        }
-
-        if (day.HasLunarConjunctionDisplay)
-        {
-            infoPanel.Children.Add(new TextBlock
-            {
-                Text = day.LunarConjunctionDisplay ?? "",
-                FontSize = 9,
-                Foreground = (Brush)Application.Current.Resources["PrimaryBrush"],
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxLines = 1
-            });
-        }
-
-        if (day.HasCrescentIlluminationDisplay)
-        {
-            infoPanel.Children.Add(new TextBlock
-            {
-                Text = day.CrescentIlluminationDisplay ?? "",
-                FontSize = 9,
-                Foreground = (Brush)Application.Current.Resources["PrimaryBrush"],
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxLines = 1
-            });
-        }
-
-        if (day.HasAstronomicalEventDisplay)
-        {
-            infoPanel.Children.Add(new TextBlock
-            {
-                Text = day.AstronomicalEventDisplay ?? "",
-                FontSize = 9,
-                Foreground = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 0, 160, 120)),
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxLines = 1
-            });
-        }
-
-        foreach (var holName in day.HolidayDisplays)
-        {
-            infoPanel.Children.Add(new Border
-            {
-                Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(40, 200, 130, 0)),
-                BorderBrush = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 200, 130, 0)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(3),
-                Padding = new Thickness(4, 2, 4, 2),
-                Margin = new Thickness(0, 2, 0, 0),
-                Child = new TextBlock
-                {
-                    Text = holName,
-                    FontSize = 9,
-                    Foreground = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 200, 130, 0)),
-                    FontWeight = new Windows.UI.Text.FontWeight { Weight = 600 },
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    MaxLines = 1
-                }
-            });
-        }
-
-        if (infoPanel.Children.Count > 0)
-        {
-            Grid.SetRow(infoPanel, 1);
-            grid.Children.Add(infoPanel);
-        }
-
-        // Events
-        if (day.Events.Count > 0)
-        {
-            var eventsPanel = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
-            foreach (var evt in day.Events)
-            {
-                var capturedEvt = evt; // capture for lambda
-                var eventBorder = new Border
-                {
-                    Background = ParseHexBrush(evt.DisplayColorHex),
-                    CornerRadius = new CornerRadius(2),
-                    Padding = new Thickness(4, 2, 4, 2),
-                    Margin = new Thickness(0, 1, 0, 0)
-                };
-                eventBorder.Child = new TextBlock
-                {
-                    Text = evt.Title,
-                    Foreground = ParseHexBrush(evt.TextColorHex),
-                    FontSize = 10,
-                    TextTrimming = TextTrimming.CharacterEllipsis,
-                    MaxLines = 1
-                };
-                eventBorder.Tapped += (s, e) =>
-                {
-                    e.Handled = true;
-                    _viewModel?.EditEventCommand.Execute(capturedEvt);
-                };
-                eventsPanel.Children.Add(eventBorder);
-            }
-            Grid.SetRow(eventsPanel, 2);
-            grid.Children.Add(eventsPanel);
-        }
-
-        border.Child = grid;
-        return border;
+        MonthGrid.LayoutUpdated += OnLayout;
     }
 
     // ========== YEAR JUMP ==========
@@ -541,7 +377,7 @@ public sealed partial class MainPage : Page
 
     // ── Color helpers ──────────────────────────────────────────────────────
 
-    private static SolidColorBrush ParseHexBrush(string hex)
+    internal static SolidColorBrush ParseHexBrush(string hex)
     {
         hex = hex.TrimStart('#');
         if (hex.Length == 6)

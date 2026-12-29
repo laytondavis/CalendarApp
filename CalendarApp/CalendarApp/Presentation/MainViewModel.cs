@@ -220,7 +220,7 @@ public partial class MainViewModel : ObservableObject
         ChangeCalendarModeCommand = new AsyncRelayCommand<string>(ChangeCalendarModeFromStringAsync);
         SignInCommand = new AsyncRelayCommand(SignInAsync);
         SignOutCommand = new AsyncRelayCommand(SignOutAsync);
-        SyncCommand = new AsyncRelayCommand(SyncAsync);
+        SyncCommand = new AsyncRelayCommand(() => SyncAsync());
         NewEventCommand = new AsyncRelayCommand(NewEventAsync);
         EditEventCommand = new AsyncRelayCommand<CalendarEventViewModel>(EditEventAsync);
         SettingsCommand = new AsyncRelayCommand(OpenSettingsAsync);
@@ -307,7 +307,7 @@ public partial class MainViewModel : ObservableObject
             if (IsSignedIn)
             {
                 SyncDiagnosticLog.Write("InitialLoadAsync: signed in — firing startup sync and starting timer");
-                _ = SyncAsync();   // fire-and-forget on the UI thread
+                _ = SyncAsync(reloadOnlyIfChanged: true);   // fire-and-forget on the UI thread
                 StartSyncTimer();
             }
             else
@@ -515,11 +515,14 @@ public partial class MainViewModel : ObservableObject
     }
 
     private int _loadGeneration;
+    private DateTime _lastLoadedToday;
+    private bool _reloadAfterSync;
 
     private async Task LoadViewDataAsync()
     {
         // Increment generation to cancel any in-flight loads
         var generation = ++_loadGeneration;
+        _lastLoadedToday = DateTime.Today;
 
         // Refresh Google auth state so the sync button reflects sign-ins done from Settings
         IsSignedIn        = _authService.IsSignedIn;
@@ -799,6 +802,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         List<CalendarDate> monthGrid;
         try
         {
@@ -812,6 +816,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        var gridMs = watch.ElapsedMilliseconds;
         var firstDate = monthGrid.First().GregorianEquivalent;
         var lastDate = monthGrid.Last().GregorianEquivalent.AddDays(1);
         var events = await GetFilteredEventsAsync(firstDate, lastDate);
@@ -819,6 +824,7 @@ public partial class MainViewModel : ObservableObject
         var eventsByDate = BuildEventsByDate(events, sunsetByDate);
         var holidays = await GetBiblicalHolidaysForRangeAsync(firstDate, lastDate);
 
+        var queryMs = watch.ElapsedMilliseconds;
         var dayViewModels = new ObservableCollection<CalendarDayViewModel>();
         var today = DateTime.Today;
 
@@ -852,6 +858,7 @@ public partial class MainViewModel : ObservableObject
             });
         }
 
+        Console.WriteLine($"[Perf] Month data: grid {gridMs} ms, events+holidays {queryMs - gridMs} ms, cell data {watch.ElapsedMilliseconds - queryMs} ms");
         MonthDays = dayViewModels;
     }
 
@@ -1756,7 +1763,7 @@ public partial class MainViewModel : ObservableObject
         _syncTimer = new System.Threading.Timer(async _ =>
         {
             SyncDiagnosticLog.Write($"Timer tick — signedIn={_authService.IsSignedIn}, syncService.IsSyncing={_syncService.IsSyncing}");
-            try { await SyncAsync(); }
+            try { await SyncAsync(reloadOnlyIfChanged: true); }
             catch (Exception ex) { SyncDiagnosticLog.Write($"Timer tick error: {ex.Message}"); }
         }, null, interval, interval);
 
@@ -1814,7 +1821,7 @@ public partial class MainViewModel : ObservableObject
         StartSyncTimer();
     }
 
-    private async Task SyncAsync()
+    private async Task SyncAsync(bool reloadOnlyIfChanged = false)
     {
         if (!_authService.IsSignedIn)
         {
@@ -1824,6 +1831,8 @@ public partial class MainViewModel : ObservableObject
         if (_syncService.IsSyncing)
         {
             SyncDiagnosticLog.Write("SyncAsync: skipping — sync already in progress");
+            // A caller that needs a redraw (e.g. after Settings) gets it from the running sync.
+            if (!reloadOnlyIfChanged) _reloadAfterSync = true;
             return;
         }
 
@@ -1839,8 +1848,15 @@ public partial class MainViewModel : ObservableObject
 
             SyncStatusText = result.Summary;
 
-            // Reload current view to show synced data
-            await LoadViewDataAsync();
+            // Rebuilding the view is expensive, so background syncs only reload when
+            // something changed (or the date rolled over, to move the "today" marker).
+            var changed = result.EventsUploaded + result.EventsDownloaded
+                        + result.EventsDeleted + result.Conflicts > 0;
+            if (!reloadOnlyIfChanged || _reloadAfterSync || changed || _lastLoadedToday != DateTime.Today)
+            {
+                _reloadAfterSync = false;
+                await LoadViewDataAsync();
+            }
         }
         catch (Exception ex)
         {
