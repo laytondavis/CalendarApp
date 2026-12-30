@@ -286,7 +286,7 @@ jobs:
           name: android-apk
           path: ${{ steps.find_apk.outputs.APK_PATH }}
 
-  # ── Linux AppImage ───────────────────────────────────────────────────────
+  # ── Linux packages ───────────────────────────────────────────────────────
   linux:
     name: Linux
     needs: prepare
@@ -346,7 +346,7 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.tag }}
           generate_release_notes: true
           body: |
-            Linux: download the AppImage. See [docs/LINUX.md](https://github.com/${{ github.repository }}/blob/main/docs/LINUX.md) for supported distributions and requirements.
+            Linux: download the .deb (Debian, Ubuntu, Mint), the .rpm (Fedora, AlmaLinux, Rocky, RHEL) or the AppImage. See [docs/LINUX.md](https://github.com/${{ github.repository }}/blob/main/docs/LINUX.md) for supported distributions and requirements.
           files: |
             artifacts/windows/*
             artifacts/linux/*

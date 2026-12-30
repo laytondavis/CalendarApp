@@ -793,7 +793,9 @@ public partial class SettingsViewModel : ObservableObject
             }
             else
             {
-                UpdateStatusText = "You are up to date.";
+                UpdateStatusText = _updateService.CanSelfUpdate
+                    ? "You are up to date."
+                    : "This install does not update itself. Get new versions from the GitHub releases page.";
             }
         }
         catch (Exception ex)

@@ -29,6 +29,11 @@ public interface IUpdateService
     bool IsStoreInstall { get; }
 
     /// <summary>
+    /// False when this copy cannot replace itself, such as a .deb or .rpm install.
+    /// </summary>
+    bool CanSelfUpdate { get; }
+
+    /// <summary>
     /// Checks for a newer version and, if found, downloads it.
     /// On desktop: Velopack downloads the update.
     /// On Android: downloads the APK file in the background.
